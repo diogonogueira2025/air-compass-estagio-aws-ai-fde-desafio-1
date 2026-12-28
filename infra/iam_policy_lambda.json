@@ -2,34 +2,22 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "LerObjetosZonaRaw",
+      "Sid": "LerZonaRaw",
       "Effect": "Allow",
-      "Action": [
-        "s3:GetObject"
-      ],
-      "Resource": "arn:aws:s3:::horizonte-tech-datalake-diogo/raw/*"
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::horizonte-tech-datalake-diogo-sep26/raw/*"
     },
     {
-      "Sid": "RegistrarMetadadosIdempotentesEmTrusted",
+      "Sid": "GravarMetadados",
       "Effect": "Allow",
-      "Action": [
-        "s3:GetObject",
-        "s3:PutObject"
-      ],
-      "Resource": "arn:aws:s3:::horizonte-tech-datalake-diogo/trusted/ingestao/*"
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::horizonte-tech-datalake-diogo-sep26/trusted/ingestao/*"
     },
     {
-      "Sid": "GravarLogsDaPropriaLambda",
+      "Sid": "EscreverLogs",
       "Effect": "Allow",
-      "Action": [
-        "logs:CreateLogGroup",
-        "logs:CreateLogStream",
-        "logs:PutLogEvents"
-      ],
-      "Resource": [
-        "arn:aws:logs:us-east-2:777772035083:log-group:/aws/lambda/horizonte-tech-ingestao-raw",
-        "arn:aws:logs:us-east-2:777772035083:log-group:/aws/lambda/horizonte-tech-ingestao-raw:*"
-      ]
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:us-east-2:099840429493:log-group:/aws/lambda/horizonte-tech-ingestao-raw:*"
     }
   ]
 }
