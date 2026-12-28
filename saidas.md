@@ -51,8 +51,18 @@ Arquivo: `infra/iam_policy_lambda.json`
 | `logs:CreateLogStream` | grupo de logs da própria Lambda | A Lambda precisa criar o fluxo de log onde as execuções são registradas. |
 | `logs:PutLogEvents` | grupo de logs da própria Lambda | A Lambda precisa escrever as linhas de log no CloudWatch, que comprovam cada execução. |
 
-
 ### Teste de acesso negado
+
+O teste foi executado pela Lambda `horizonte-tech-ingestao-raw`, com o papel `horizonte-tech-lambda-ingestao-role`. O código está em `src/teste_acesso_negado.py`.
+
+- Gravar em `trusted/ingestao/`: permitido, porque a política libera `s3:PutObject` nesse prefixo.
+- Gravar em `refined/`: negado, porque a política não libera gravação nessa zona.
+- Apagar em `raw/`: negado, porque a política não tem a ação `s3:DeleteObject`.
+
+A ação permitida serve de controle: mostra que o papel funciona e que as outras duas falharam por causa da política.
+
+Resultado da execução:
+
 ```json
 [
     {
