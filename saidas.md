@@ -604,3 +604,49 @@ FONTE: nenhuma
 SCORE: 0.27
 STATUS: nao_encontrado
 ```
+
+## Parte 5: custo e operação
+
+### Estimativa de custo mensal
+
+Estimativa no AWS Pricing Calculator, feita em 29/12/2026: https://calculator.aws/#/estimate?id=dbb6ab2baf04cb4d6bfea1201826e57ad4a6dc5d
+
+Região: US East (Ohio), `us-east-2`. O S3 ficou sem configuração na calculadora, e o Bedrock não foi incluído. Os dois foram calculados à parte, com os preços oficiais da AWS para a região.
+
+| Serviço | Premissa de uso por mês | Custo mensal (US$) | Origem |
+| --- | --- | --- | --- |
+| AWS Lambda | 1.000 execuções de 500 ms com 256 MB, sem o nível gratuito | 0,00 | calculadora |
+| Amazon Athena | 200 consultas, com 10 MB cobrados em cada uma | 0,01 | calculadora |
+| Amazon CloudWatch | 0,1 GB de logs recebidos | 0,05 | calculadora |
+| Amazon S3 | 1 GB guardado, 5.000 PUT e 50.000 GET | 0,07 | cálculo à parte |
+| Amazon Bedrock (Nova Lite) | 3.000 perguntas, com 155 tokens de entrada e 20 de saída em cada uma | 0,04 | cálculo à parte |
+| Total | | 0,17 | 0,06 da calculadora e 0,11 do cálculo à parte |
+
+- **Tokens por pergunta:** são a média medida na Parte 4. As outras quantidades são suposições para uma empresa pequena, com cerca de 100 perguntas por dia.
+- **Lambda:** o custo é de cerca de US$ 0,002, que a calculadora arredonda para zero.
+- **S3:** 1 GB x US$ 0,023, mais 5.000 PUT x US$ 0,005 por mil, mais 50.000 GET x US$ 0,0004 por mil.
+- **Bedrock:** 465.000 tokens de entrada x US$ 0,06 por milhão, mais 60.000 de saída x US$ 0,24 por milhão.
+- **Glue Data Catalog:** não entrou na conta, porque duas tabelas ficam dentro do nível gratuito.
+- **Limite do programa:** a estimativa fica bem abaixo dos US$ 5 por mês.
+
+### Onde ficam os logs
+
+| Componente | Localização |
+| --- | --- |
+| Lambda | CloudWatch Logs, no grupo `/aws/lambda/horizonte-tech-ingestao-raw`, com retenção de 14 dias |
+| S3 | Cada arquivo que chega em `raw/` aparece no log da Lambda. As mudanças de configuração do bucket ficam no CloudTrail |
+| Athena | Histórico de consultas, no console do Athena |
+| Glue Data Catalog | CloudTrail, com a criação do banco e das tabelas. Não há log de crawler, porque nenhum foi usado |
+| Bedrock | CloudTrail, com o registro das chamadas. O texto das perguntas e respostas não é gravado, porque esse log não está ativado |
+| Scripts locais | Saída no terminal, registrada neste arquivo |
+
+### Recursos removidos
+
+| Recurso | Motivo |
+| --- | --- |
+| `trusted/ingestao/teste.txt` | Arquivo do teste de acesso negado da Parte 0 |
+| 14 arquivos em `refined/athena/` | Resultados temporários das consultas, já registrados neste arquivo |
+
+O grupo de logs da Lambda não tinha prazo de retenção. Ele passou a guardar os logs por 14 dias, para não acumular custo.
+
+Continuam ativos, para a correção do desafio: o bucket com as três zonas, a Lambda com o evento e o papel, o grupo de logs, e o banco `horizonte_tech` com as duas tabelas. Nenhum deles cobra por hora: o custo vem do armazenamento e do uso.

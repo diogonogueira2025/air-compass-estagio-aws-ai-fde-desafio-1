@@ -6,6 +6,11 @@
 - **Catálogo por SQL, sem crawler (Parte 2):** evita o custo por execução do crawler, e as colunas e os tipos ficam definidos no código. Em troca, uma mudança nas colunas exige alterar o SQL.
 - **Modelo Amazon Nova Lite (Parte 4):** já estava liberado na conta, roda em `us-east-2` e tem custo baixo. Em troca, é um modelo pequeno, que pode não bastar para perguntas mais complexas ou que dependam de vários documentos.
 - **Resposta gerada no lugar da extrativa (Parte 4):** a resposta fica mais curta e direta. Em troca, omite detalhes do documento, tem custo por pergunta e leva cerca de 567 ms, contra 2 ms da extrativa.
+- **Logs guardados por 14 dias (Parte 5):** evita acumular armazenamento sem necessidade. Em troca, não dá para investigar uma execução mais antiga que isso.
+
+## Custo estimado
+
+Cerca de US$ 0,17 por mês, para 3.000 perguntas, 200 consultas no Athena e 1.000 arquivos recebidos. As premissas e o cálculo estão na Parte 5 do `saidas.md`.
 
 ## Como usei IA
 
@@ -51,3 +56,11 @@ Ferramenta: Claude Code.
 - **O que eu fiz:** forneci o assistente do Bootcamp, com a função `buscar()`, e rodei as 10 perguntas nas duas versões.
 - **Como validei:** usei a versão extrativa e o gabarito como referência. O script também verifica se a resposta gerada traz algum número que não está no trecho.
 - **Sugestão que aceitei:** usar o Nova Lite, que já estava liberado na conta e tem custo baixo.
+
+### Parte 5
+
+- **O que pedi:** ajuda para montar a estimativa de custo, localizar os logs e escolher o que remover.
+- **O que veio da IA:** as premissas de uso, o levantamento dos recursos e dos logs, o cálculo do S3 e do Bedrock e a redação das evidências.
+- **O que eu fiz:** montei a estimativa no AWS Pricing Calculator, removi os resultados temporários do Athena e defini a retenção dos logs.
+- **Como validei:** a estimativa da calculadora foi comparada com um cálculo feito a partir dos preços oficiais da AWS.
+- **Sugestão que aceitei:** manter o bucket, a Lambda e as tabelas até a correção, porque quase não têm custo parados.
