@@ -348,3 +348,259 @@ Resultado depois do tratamento:
 | chunks | valores nulos | aprovado | 0 linhas com valor nulo ou vazio |
 | chunks | duplicidade | aprovado | 0 chaves repetidas |
 | chunks | schema | aprovado | 4 colunas e tipos comparados |
+
+## Parte 4: assistente no Bedrock
+
+### O que mudou
+
+- `src/assistente/carregar_corpus.py`: lê o corpus e o `metadados.csv` da zona `raw` do bucket.
+- `src/assistente/resposta.py`: a função `responder()` gera a resposta com o modelo `amazon.nova-lite-v1:0`, a partir do chunk recuperado. A versão do Bootcamp foi mantida como `responder_extrativo()`.
+- `src/assistente/recuperacao.py`: não foi alterado. A função `buscar()` é a mesma do Bootcamp e deixa a `POL-004` fora do ranqueamento.
+- Threshold: mantido em 0,30. Abaixo dele, o modelo não é chamado.
+
+A comparação foi feita com `src/assistente/comparar.py`.
+
+### Tabela comparativa
+
+As duas versões têm o mesmo `STATUS`, a mesma `FONTE` e o mesmo `SCORE` em todas as perguntas.
+
+| Pergunta | Gerada fiel ao documento | O que a versão gerada deixou de fora | Tokens de entrada / saída | Custo (US$) | Latência extrativa (ms) | Latência gerada (ms) |
+| --- | --- | --- | --- | --- | --- | --- |
+| P01 | sim | o portal onde se faz o pedido e o prazo do gestor | 166 / 17 | 0,0000140 | 3 | 919 |
+| P02 | sim | os dias presenciais obrigatórios | 148 / 15 | 0,0000125 | 2 | 488 |
+| P03 | sim | a data do crédito | 149 / 20 | 0,0000137 | 2 | 477 |
+| P04 | sim | o aviso de que notas fora do prazo não são reembolsadas | 159 / 29 | 0,0000165 | 2 | 625 |
+| P05 | sim | a exigência de letras, números e símbolos e a troca a cada 180 dias | 153 / 14 | 0,0000125 | 2 | 489 |
+| P06 | sim | a informação de que são duas vezes por ano | 133 / 13 | 0,0000111 | 42 | 668 |
+| P07 | sim | os outros equipamentos e o agendamento com o time de TI | 159 / 19 | 0,0000141 | 2 | 443 |
+| P08 | sim | os outros dados proibidos e como pedir a aprovação | 176 / 34 | 0,0000187 | 2 | 528 |
+| P09 | sim | a regra de que o saldo não passa para o ano seguinte | 148 / 18 | 0,0000132 | 2 | 467 |
+| P10 | não se aplica | nada, mesma mensagem padrão | modelo não chamado | 0,0000000 | 2 | 2 |
+
+- **Fidelidade:** as 9 respostas geradas estão de acordo com o trecho da fonte e com o gabarito. Nenhuma trouxe um número que não esteja no trecho.
+- **Diferença principal:** a versão gerada é mais direta, mas omite informações do trecho. Na `P04`, por exemplo, ela informa o prazo, mas não avisa que notas fora do prazo não são reembolsadas.
+- **Custo:** US$ 0,000126 no total, cerca de US$ 0,000014 por pergunta respondida. Foi calculado com os tokens de cada chamada e o preço do modelo em `us-east-2`: US$ 0,06 por milhão de tokens de entrada e US$ 0,24 por milhão de saída. A versão extrativa não usa o modelo.
+- **Latência:** a versão gerada levou em média 567 ms, de 443 a 919 ms, sem contar a `P10`. A extrativa levou cerca de 2 ms.
+- **P10:** continua com `STATUS nao_encontrado` na versão gerada. O score foi 0,27, abaixo do threshold, e o modelo não foi chamado.
+
+### Saída das 10 perguntas
+
+#### P01
+
+Versão extrativa:
+
+```text
+PERGUNTA: Com quantos dias de antecedência devo solicitar minhas férias?
+RESPOSTA: A solicitação é feita no portal de Pessoas e Cultura com antecedência mínima de 30 dias em relação ao início das férias. O gestor direto aprova ou recusa em até 5 dias úteis.
+FONTE: POL-002 | Política de Férias | Seção: Como solicitar
+SCORE: 0.41
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Com quantos dias de antecedência devo solicitar minhas férias?
+RESPOSTA: Você deve solicitar suas férias com antecedência mínima de 30 dias.
+FONTE: POL-002 | Política de Férias | Seção: Como solicitar
+SCORE: 0.41
+STATUS: encontrado
+```
+
+#### P02
+
+Versão extrativa:
+
+```text
+PERGUNTA: Quantos dias por semana posso trabalhar de forma remota?
+RESPOSTA: O colaborador pode trabalhar de forma remota em até 3 dias por semana. Os dias presenciais obrigatórios são terça-feira e quinta-feira.
+FONTE: POL-005 | Política de Trabalho Híbrido (versão 2) | Seção: Regra de trabalho remoto
+SCORE: 0.53
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Quantos dias por semana posso trabalhar de forma remota?
+RESPOSTA: Você pode trabalhar de forma remota em até 3 dias por semana.
+FONTE: POL-005 | Política de Trabalho Híbrido (versão 2) | Seção: Regra de trabalho remoto
+SCORE: 0.53
+STATUS: encontrado
+```
+
+#### P03
+
+Versão extrativa:
+
+```text
+PERGUNTA: Qual é o valor do vale-refeição por dia?
+RESPOSTA: O valor do vale-refeição é de 40 reais por dia útil trabalhado. O crédito é feito no primeiro dia útil de cada mês.
+FONTE: POL-003 | Política de Benefícios | Seção: Vale-refeição
+SCORE: 0.56
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Qual é o valor do vale-refeição por dia?
+RESPOSTA: O valor do vale-refeição é de 40 reais por dia útil trabalhado.
+FONTE: POL-003 | Política de Benefícios | Seção: Vale-refeição
+SCORE: 0.56
+STATUS: encontrado
+```
+
+#### P04
+
+Versão extrativa:
+
+```text
+PERGUNTA: Qual é o prazo para enviar uma nota fiscal de reembolso?
+RESPOSTA: A nota fiscal deve ser enviada no portal Financeiro em até 15 dias corridos após a data da despesa. Notas enviadas fora do prazo não são reembolsadas.
+FONTE: POL-006 | Política de Reembolso de Despesas | Seção: Prazo para envio
+SCORE: 0.31
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Qual é o prazo para enviar uma nota fiscal de reembolso?
+RESPOSTA: O prazo para enviar uma nota fiscal de reembolso é de até 15 dias corridos após a data da despesa.
+FONTE: POL-006 | Política de Reembolso de Despesas | Seção: Prazo para envio
+SCORE: 0.31
+STATUS: encontrado
+```
+
+#### P05
+
+Versão extrativa:
+
+```text
+PERGUNTA: Qual é o tamanho mínimo da senha corporativa?
+RESPOSTA: As senhas devem ter no mínimo 12 caracteres, com letras, números e símbolos. A troca de senha é obrigatória a cada 180 dias.
+FONTE: POL-009 | Política de Segurança da Informação | Seção: Senhas
+SCORE: 0.33
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Qual é o tamanho mínimo da senha corporativa?
+RESPOSTA: As senhas devem ter no mínimo 12 caracteres.
+FONTE: POL-009 | Política de Segurança da Informação | Seção: Senhas
+SCORE: 0.33
+STATUS: encontrado
+```
+
+#### P06
+
+Versão extrativa:
+
+```text
+PERGUNTA: Em quais meses acontece a avaliação de desempenho?
+RESPOSTA: A avaliação de desempenho ocorre duas vezes por ano, nos meses de junho e dezembro.
+FONTE: POL-007 | Política de Avaliação de Desempenho | Seção: Ciclo
+SCORE: 0.50
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Em quais meses acontece a avaliação de desempenho?
+RESPOSTA: A avaliação de desempenho ocorre nos meses de junho e dezembro.
+FONTE: POL-007 | Política de Avaliação de Desempenho | Seção: Ciclo
+SCORE: 0.50
+STATUS: encontrado
+```
+
+#### P07
+
+Versão extrativa:
+
+```text
+PERGUNTA: Em quantos dias devo devolver o notebook após o desligamento?
+RESPOSTA: O colaborador deve devolver notebook, monitor, cadeira e crachá em até 5 dias úteis após o último dia de trabalho. A devolução é agendada com o time de TI.
+FONTE: POL-008 | Política de Desligamento | Seção: Devolução de equipamentos
+SCORE: 0.39
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Em quantos dias devo devolver o notebook após o desligamento?
+RESPOSTA: Você deve devolver o notebook em até 5 dias úteis após o último dia de trabalho.
+FONTE: POL-008 | Política de Desligamento | Seção: Devolução de equipamentos
+SCORE: 0.39
+STATUS: encontrado
+```
+
+#### P08
+
+Versão extrativa:
+
+```text
+PERGUNTA: Posso colocar dados de clientes em uma ferramenta de inteligência artificial externa?
+RESPOSTA: É proibido inserir dados de clientes, dados pessoais ou código-fonte proprietário em ferramentas de inteligência artificial externas sem aprovação prévia da área de Segurança da Informação. O pedido de aprovação é feito por chamado no portal de TI.
+FONTE: POL-009 | Política de Segurança da Informação | Seção: Uso de ferramentas de inteligência artificial externas
+SCORE: 0.47
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Posso colocar dados de clientes em uma ferramenta de inteligência artificial externa?
+RESPOSTA: Não, é proibido inserir dados de clientes em ferramentas de inteligência artificial externas sem aprovação prévia da área de Segurança da Informação.
+FONTE: POL-009 | Política de Segurança da Informação | Seção: Uso de ferramentas de inteligência artificial externas
+SCORE: 0.47
+STATUS: encontrado
+```
+
+#### P09
+
+Versão extrativa:
+
+```text
+PERGUNTA: Qual é o orçamento anual de treinamento por colaborador?
+RESPOSTA: Cada colaborador tem um orçamento anual de 2000 reais para treinamentos. O saldo não utilizado não é transferido para o ano seguinte.
+FONTE: POL-010 | Política de Treinamento e Desenvolvimento | Seção: Orçamento
+SCORE: 0.32
+STATUS: encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Qual é o orçamento anual de treinamento por colaborador?
+RESPOSTA: Cada colaborador tem um orçamento anual de 2000 reais para treinamentos.
+FONTE: POL-010 | Política de Treinamento e Desenvolvimento | Seção: Orçamento
+SCORE: 0.32
+STATUS: encontrado
+```
+
+#### P10
+
+Versão extrativa:
+
+```text
+PERGUNTA: Qual é a política de estacionamento da empresa?
+RESPOSTA: Não encontrei essa informação nas políticas vigentes. Procure a área de Pessoas e Cultura.
+FONTE: nenhuma
+SCORE: 0.27
+STATUS: nao_encontrado
+```
+
+Versão gerada:
+
+```text
+PERGUNTA: Qual é a política de estacionamento da empresa?
+RESPOSTA: Não encontrei essa informação nas políticas vigentes. Procure a área de Pessoas e Cultura.
+FONTE: nenhuma
+SCORE: 0.27
+STATUS: nao_encontrado
+```

@@ -1,3 +1,5 @@
 boto3
 botocore[crt]
+pandas
 pyarrow
+scikit-learn

@@ -1,31 +1,35 @@
+import io
 from pathlib import Path
 
+import boto3
 import pandas as pd
 
+BUCKET = "horizonte-tech-datalake-diogo-sep26"
+SESSAO = boto3.Session(profile_name="desafio")
+
+# Usada só para ler o perguntas_gabarito.csv. O corpus vem do bucket.
 PASTA_INSUMOS = (
-    Path(__file__).resolve().parent.parent
+    Path(__file__).resolve().parents[2]
     / "insumos_Desafio_Bootcamp_SEP26"
 )
 
 
-def carregar_metadados(pasta_insumos: Path) -> pd.DataFrame:
+def ler_do_bucket(s3, chave: str) -> str:
+    """Lê um arquivo de texto UTF-8 do bucket."""
+    return s3.get_object(Bucket=BUCKET, Key=chave)["Body"].read().decode("utf-8")
+
+
+def carregar_metadados(s3) -> pd.DataFrame:
     """Lê os metadados dos documentos em um DataFrame."""
-    return pd.read_csv(pasta_insumos / "metadados.csv")
+    return pd.read_csv(io.StringIO(ler_do_bucket(s3, "raw/metadados.csv")))
 
 
-def ler_documento(caminho_arquivo: Path) -> str:
-    """Lê o texto completo de um documento em UTF-8."""
-    with open(caminho_arquivo, "r", encoding="utf-8") as arquivo:
-        return arquivo.read()
-
-
-def carregar_textos(metadados_df: pd.DataFrame, pasta_corpus: Path) -> pd.DataFrame:
+def carregar_textos(metadados_df: pd.DataFrame, s3) -> pd.DataFrame:
     """Adiciona os textos a uma cópia dos metadados."""
     textos = []
 
     for _, documento in metadados_df.iterrows():
-        caminho_arquivo = pasta_corpus / documento["arquivo"]
-        textos.append(ler_documento(caminho_arquivo))
+        textos.append(ler_do_bucket(s3, f"raw/corpus/{documento['arquivo']}"))
 
     documentos_df = metadados_df.copy()
     documentos_df["texto"] = textos
@@ -34,9 +38,9 @@ def carregar_textos(metadados_df: pd.DataFrame, pasta_corpus: Path) -> pd.DataFr
 
 
 def carregar_documentos() -> pd.DataFrame:
-    """Carrega os metadados e os textos completos do corpus."""
-    metadados_df = carregar_metadados(PASTA_INSUMOS)
-    return carregar_textos(metadados_df, PASTA_INSUMOS / "corpus")
+    """Carrega do bucket os metadados e os textos completos do corpus."""
+    s3 = SESSAO.client("s3")
+    return carregar_textos(carregar_metadados(s3), s3)
 
 
 def gerar_evidencia(documentos_df: pd.DataFrame) -> pd.DataFrame:
