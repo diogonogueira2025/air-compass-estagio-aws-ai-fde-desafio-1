@@ -275,3 +275,76 @@ Dados varridos: 4057 bytes
 Por que particionar por `status`: o assistente só pode responder com documentos vigentes, então o filtro por `status` é o mais frequente. Com a partição, o Athena não lê os arquivos dos documentos revogados.
 
 A redução é pequena porque só 3 das 46 seções são revogadas. Neste volume, ela também não muda o custo, já que o Athena cobra no mínimo 10 MB por consulta. O ganho cresceria com o acúmulo de versões revogadas.
+
+## Parte 3: qualidade e reconciliação
+
+As verificações são feitas por `src/verificar_qualidade.py`, que lê as zonas `raw` e `trusted` direto do bucket.
+
+### Verificações de qualidade
+
+| tabela | verificação | resultado | detalhe |
+| --- | --- | --- | --- |
+| documentos | contagem | aprovado | 12 linhas, esperado 12 |
+| documentos | valores nulos | aprovado | 0 linhas com valor nulo ou vazio |
+| documentos | duplicidade | aprovado | 0 chaves repetidas |
+| documentos | schema | aprovado | 7 colunas e tipos comparados |
+| chunks | contagem | aprovado | 46 linhas, esperado 46 |
+| chunks | valores nulos | aprovado | 0 linhas com valor nulo ou vazio |
+| chunks | duplicidade | aprovado | 0 chaves repetidas |
+| chunks | schema | aprovado | 4 colunas e tipos comparados |
+
+A chave usada na duplicidade é `doc_id` em `documentos`, e `doc_id` com `secao` em `chunks`. No schema, o script compara o nome e o tipo de cada coluna.
+
+### Reconciliação `raw` x `trusted`
+
+As seções de `raw` foram contadas direto nos documentos, sem usar as tabelas.
+
+| doc_id | status | seções em raw | linhas em trusted | diferença |
+| --- | --- | --- | --- | --- |
+| FAQ-001 | vigente | 6 | 6 | 0 |
+| POL-001 | vigente | 3 | 3 | 0 |
+| POL-002 | vigente | 4 | 4 | 0 |
+| POL-003 | vigente | 4 | 4 | 0 |
+| POL-004 | revogada | 3 | 3 | 0 |
+| POL-005 | vigente | 3 | 3 | 0 |
+| POL-006 | vigente | 4 | 4 | 0 |
+| POL-007 | vigente | 4 | 4 | 0 |
+| POL-008 | vigente | 4 | 4 | 0 |
+| POL-009 | vigente | 4 | 4 | 0 |
+| POL-010 | vigente | 3 | 3 | 0 |
+| POL-011 | vigente | 4 | 4 | 0 |
+| Total | | 46 | 46 | 0 |
+
+Explicação das contagens:
+
+- **13 arquivos em `raw` e 12 linhas em `documentos`:** o arquivo a mais é o `metadados.csv`. Ele dá origem à tabela, mas não é um documento.
+- **12 documentos e 46 linhas em `chunks`:** cada linha é uma seção, e cada documento tem de 3 a 6 seções. O cabeçalho dos documentos não é uma seção, por isso não vira linha.
+- **46 seções no total e 43 vigentes:** as outras 3 são da `POL-004`, que está revogada. Elas continuam na tabela, na partição `status=revogada`.
+- **Diferença entre `raw` e `trusted`:** zero em todos os documentos. Nenhuma seção foi perdida ou duplicada.
+
+### Falha simulada e tratamento
+
+Os dados reais passaram em todas as verificações. Para testar se o script detecta problemas, foi feita uma simulação com `--simular-falha`. Ela usa uma cópia dos dados em memória e não altera o bucket. Foram adicionadas uma linha repetida e uma linha com texto nulo.
+
+Falha detectada:
+
+| tabela | verificação | resultado | detalhe |
+| --- | --- | --- | --- |
+| chunks | contagem | reprovado | 48 linhas, esperado 46 |
+| chunks | valores nulos | reprovado | 1 linhas com valor nulo ou vazio |
+| chunks | duplicidade | reprovado | 1 chaves repetidas |
+| chunks | schema | aprovado | 4 colunas e tipos comparados |
+
+Tratamento aplicado:
+
+- Linha repetida: removida, mantendo a primeira ocorrência.
+- Linha com texto nulo (`POL-999`, seção `Teste`): separada em quarentena, fora da tabela.
+
+Resultado depois do tratamento:
+
+| tabela | verificação | resultado | detalhe |
+| --- | --- | --- | --- |
+| chunks | contagem | aprovado | 46 linhas, esperado 46 |
+| chunks | valores nulos | aprovado | 0 linhas com valor nulo ou vazio |
+| chunks | duplicidade | aprovado | 0 chaves repetidas |
+| chunks | schema | aprovado | 4 colunas e tipos comparados |

@@ -33,3 +33,11 @@ Ferramenta: Claude Code.
 - **O que eu fiz:** preparei o ambiente Python, executei a gravação das tabelas, criei o banco no Glue, registrei as tabelas e rodei as consultas.
 - **Como validei:** conferi se as tabelas tinham 12 documentos e 46 seções, os números informados no enunciado.
 - **Sugestão que aceitei:** registrar as tabelas por SQL, em vez de usar o crawler, que é cobrado a cada execução.
+
+### Parte 3
+
+- **O que pedi:** um script pronto para verificar a qualidade das tabelas e comparar `raw` com `trusted`.
+- **O que veio da IA:** o script, a simulação de falha e a redação das evidências.
+- **O que eu fiz:** executei a verificação dos dados reais e a simulação de falha.
+- **Como validei:** comparei os totais com os números do enunciado (12 documentos e 46 seções) e conferi se a simulação reprovava os dados ruins.
+- **Sugestão que aceitei:** simular a falha em uma cópia em memória, para não colocar dados errados na zona `trusted`.
