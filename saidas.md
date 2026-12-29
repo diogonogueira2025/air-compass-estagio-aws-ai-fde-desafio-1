@@ -147,3 +147,131 @@ Essa linha apareceu em duas execuções da Lambda, e nenhuma delas criou um novo
 Os horários da tabela e da lista estão no horário de Brasília. Os do log estão em UTC, três horas à frente.
 
 Por que não duplica: o nome do registro contém o `etag`, que identifica o conteúdo do arquivo e só muda se o conteúdo mudar. O mesmo arquivo gera sempre o mesmo nome. Como a gravação usa `IfNoneMatch="*"`, o S3 recusa um nome que já existe, e a Lambda anota `ja_registrado` no log. A data não serviria para isso, porque muda a cada envio.
+
+## Parte 2: catálogo e consultas
+
+### Tabelas e esquema
+
+Banco no Glue Data Catalog: `horizonte_tech`. As tabelas são montadas por `src/montar_tabelas.py`, que lê a zona `raw` e grava em Parquet na zona `trusted`. O registro no catálogo foi feito por SQL, com `sql/00_criar_tabelas.sql`, sem crawler.
+
+| Tabela | Linhas | Local | Colunas |
+| --- | --- | --- | --- |
+| `documentos` | 12 | `trusted/documentos/` | `doc_id`, `titulo`, `area_responsavel`, `versao`, `status` e `arquivo` (string), `vigencia_inicio` (date) |
+| `chunks` | 46 | `trusted/chunks/` | `doc_id`, `secao` e `texto` (string), `status` (string, coluna de partição) |
+
+Partições de `chunks`: `status=vigente` (43 linhas) e `status=revogada` (3 linhas).
+
+### Consulta 1: seções vigentes por área (junta as duas tabelas)
+
+```sql
+-- Quantos documentos e seções vigentes cada área mantém? (junta as duas tabelas)
+SELECT d.area_responsavel,
+       COUNT(DISTINCT d.doc_id) AS documentos,
+       COUNT(*) AS secoes
+FROM documentos d
+JOIN chunks c ON c.doc_id = d.doc_id
+WHERE c.status = 'vigente'
+GROUP BY d.area_responsavel
+ORDER BY secoes DESC, d.area_responsavel;
+```
+
+| area_responsavel | documentos | secoes |
+| --- | --- | --- |
+| Pessoas e Cultura | 8 | 31 |
+| Compliance | 1 | 4 |
+| Financeiro | 1 | 4 |
+| Segurança da Informação | 1 | 4 |
+
+Dados varridos: 464 bytes
+
+### Consulta 2: trabalho remoto (junta as duas tabelas)
+
+```sql
+-- O que cada documento diz sobre trabalho remoto, e ele ainda vale? (junta as duas tabelas)
+SELECT d.doc_id, d.versao, c.status, c.secao, c.texto
+FROM documentos d
+JOIN chunks c ON c.doc_id = d.doc_id
+WHERE LOWER(c.texto) LIKE '%remot%'
+ORDER BY c.status DESC, d.doc_id, c.secao;
+```
+
+| doc_id | versao | status | secao | texto |
+| --- | --- | --- | --- | --- |
+| FAQ-001 | 1.2 | vigente | Posso trabalhar remoto todos os dias? | Não. A regra vigente permite até 3 dias remotos por semana. Veja a POL-005. |
+| POL-003 | 4.0 | vigente | Auxílio para trabalho remoto | O auxílio para trabalho remoto segue a regra da política de trabalho híbrido vigente. Consulte a POL-005. |
+| POL-005 | 2.0 | vigente | Auxílio para trabalho remoto | O auxílio para trabalho remoto é de 120 reais por mês. O valor é pago junto com o salário e não depende do número de dias remotos. |
+| POL-005 | 2.0 | vigente | Regra de trabalho remoto | O colaborador pode trabalhar de forma remota em até 3 dias por semana. Os dias presenciais obrigatórios são terça-feira e quinta-feira. |
+| POL-004 | 1.0 | revogada | Auxílio | Não há auxílio financeiro para trabalho remoto nesta versão da política. |
+| POL-004 | 1.0 | revogada | Regra de trabalho remoto | O colaborador pode trabalhar de forma remota em até 2 dias por semana. Os dias remotos são combinados com o gestor direto. |
+
+Dados varridos: 6138 bytes
+
+O resultado mostra o conflito entre a `POL-004` (revogada, 2 dias por semana) e a `POL-005` (vigente, 3 dias por semana).
+
+### Consulta 3: seções por documento
+
+```sql
+-- Quantas seções cada documento tem?
+SELECT doc_id, status, COUNT(*) AS secoes
+FROM chunks
+GROUP BY doc_id, status
+ORDER BY doc_id;
+```
+
+| doc_id | status | secoes |
+| --- | --- | --- |
+| FAQ-001 | vigente | 6 |
+| POL-001 | vigente | 3 |
+| POL-002 | vigente | 4 |
+| POL-003 | vigente | 4 |
+| POL-004 | revogada | 3 |
+| POL-005 | vigente | 3 |
+| POL-006 | vigente | 4 |
+| POL-007 | vigente | 4 |
+| POL-008 | vigente | 4 |
+| POL-009 | vigente | 4 |
+| POL-010 | vigente | 3 |
+| POL-011 | vigente | 4 |
+
+Dados varridos: 228 bytes
+
+### Efeito da partição
+
+Sem o filtro:
+
+```sql
+-- Mesma consulta do arquivo 05, sem o filtro de partição
+SELECT COUNT(*) AS secoes, SUM(LENGTH(texto)) AS caracteres
+FROM chunks;
+```
+
+| secoes | caracteres |
+| --- | --- |
+| 46 | 5655 |
+
+Dados varridos: 4652 bytes
+
+Com o filtro:
+
+```sql
+-- Mesma consulta do arquivo 04, com o filtro de partição
+SELECT COUNT(*) AS secoes, SUM(LENGTH(texto)) AS caracteres
+FROM chunks
+WHERE status = 'vigente';
+```
+
+| secoes | caracteres |
+| --- | --- |
+| 43 | 5353 |
+
+Dados varridos: 4057 bytes
+
+| Consulta | Dados varridos |
+| --- | --- |
+| Sem o filtro de partição | 4652 bytes |
+| Com o filtro `status = 'vigente'` | 4057 bytes |
+| Diferença | 595 bytes a menos (12,8%) |
+
+Por que particionar por `status`: o assistente só pode responder com documentos vigentes, então o filtro por `status` é o mais frequente. Com a partição, o Athena não lê os arquivos dos documentos revogados.
+
+A redução é pequena porque só 3 das 46 seções são revogadas. Neste volume, ela também não muda o custo, já que o Athena cobra no mínimo 10 MB por consulta. O ganho cresceria com o acúmulo de versões revogadas.

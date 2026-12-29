@@ -1,5 +1,10 @@
 # Desafio 1: do dado ao assistente na nuvem
 
+## Decisões
+
+- **Tabelas montadas por script local (Parte 2):** é mais simples do que criar outra Lambda, com outro papel e a biblioteca de Parquet. Em troca, a montagem não é automática: depois de mudar um arquivo em `raw/`, é preciso rodar o script de novo.
+- **Catálogo por SQL, sem crawler (Parte 2):** evita o custo por execução do crawler, e as colunas e os tipos ficam definidos no código. Em troca, uma mudança nas colunas exige alterar o SQL.
+
 ## Como usei IA
 
 ### Parte 0
@@ -20,3 +25,11 @@ Ferramenta: Claude Code.
 - **O que eu fiz:** preenchi as lacunas, publiquei a Lambda, configurei o evento, enviei os arquivos e fiz o teste de reenvio.
 - **Como validei:** comparei a quantidade de arquivos enviados e de registros (13 e 13) e conferi o log do reenvio.
 - **Sugestão que aceitei:** usar o `etag` no nome do registro, para que o reenvio não duplique.
+
+### Parte 2
+
+- **O que pedi:** os arquivos e comandos prontos para montar, catalogar e consultar as tabelas.
+- **O que veio da IA:** os scripts em Python, as consultas SQL, os comandos e a redação das evidências e das decisões.
+- **O que eu fiz:** preparei o ambiente Python, executei a gravação das tabelas, criei o banco no Glue, registrei as tabelas e rodei as consultas.
+- **Como validei:** conferi se as tabelas tinham 12 documentos e 46 seções, os números informados no enunciado.
+- **Sugestão que aceitei:** registrar as tabelas por SQL, em vez de usar o crawler, que é cobrado a cada execução.
