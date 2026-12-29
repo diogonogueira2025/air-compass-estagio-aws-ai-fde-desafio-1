@@ -12,3 +12,11 @@ Ferramenta: Claude Code.
 - **Como validei:** com o validador de políticas da AWS (IAM Access Analyzer), que terminou sem apontamentos, e com o teste de acesso negado, que deu o resultado esperado.
 - **Sugestão que aceitei:** liberar a gravação só em `trusted/ingestao/*`, e não em toda a zona `trusted`. Assim a Lambda não consegue alterar as tabelas que vão ficar nessa zona.
 - **Sugestão que rejeitei:** recuperar os arquivos da minha primeira versão da Parte 0. Preferi refazer do zero, porque a conta da AWS mudou.
+
+### Parte 1
+
+- **O que pedi:** orientação para acionar a Lambda por evento do S3.
+- **O que veio da IA:** o código da Lambda e a configuração do evento, com lacunas, os comandos da AWS CLI e o modelo do texto de evidências.
+- **O que eu fiz:** preenchi as lacunas, publiquei a Lambda, configurei o evento, enviei os arquivos e fiz o teste de reenvio.
+- **Como validei:** comparei a quantidade de arquivos enviados e de registros (13 e 13) e conferi o log do reenvio.
+- **Sugestão que aceitei:** usar o `etag` no nome do registro, para que o reenvio não duplique.
