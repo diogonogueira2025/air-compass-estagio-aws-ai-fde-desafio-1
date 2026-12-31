@@ -64,3 +64,7 @@ Ferramenta: Claude Code.
 - **O que eu fiz:** montei a estimativa no AWS Pricing Calculator, removi os resultados temporários do Athena e defini a retenção dos logs.
 - **Como validei:** a estimativa da calculadora foi comparada com um cálculo feito a partir dos preços oficiais da AWS.
 - **Sugestão que aceitei:** manter o bucket, a Lambda e as tabelas até a correção, porque quase não têm custo parados.
+
+### Reflexão
+
+- **O que veio da IA:** a primeira versão do texto de `reflexao.md`, escrita a partir dos fatos e resultados do projeto.
